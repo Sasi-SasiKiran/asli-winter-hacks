@@ -140,6 +140,25 @@ class EngineTests(unittest.TestCase):
             result = extract('<base href="https://unrecognized.test/"><a href="complete">Checkout</a><img src="https://other.test/billing">', "https://shop.test/item")
         self.assertEqual(result["checkout_hosts"], ["unrecognized.test"])
 
+    def test_exact_productgroup_variant_and_linked_entities(self):
+        base = "https://store.test/item"
+        group = {"@graph": [
+            {"@type": "Brand", "@id": "#brand", "name": "Fictional Brand"},
+            {"@type": "OnlineStore", "@id": "#seller", "name": "Fictional Shop"},
+            {"@type": "ProductGroup", "brand": {"@id": "#brand"}, "hasVariant": [
+                {"@type": "Product", "sku": "sku-1", "mpn": "mpn-1", "offers": {"url": "?v=1", "price": 100}},
+                {"@type": "Product", "sku": "sku-2", "offers": {"url": "?v=2", "price": 90, "priceCurrency": "INR",
+                    "itemCondition": "https://schema.org/NewCondition", "seller": {"@id": "#seller"}}},
+            ]},
+        ]}
+        html = '<script type="application/ld+json">' + json.dumps(group) + '</script>'
+        chosen = extract(html, base + '?v=2')
+        self.assertEqual((chosen["sku"], chosen["mpn"], chosen["price"]), ("sku-2", None, 90))
+        self.assertEqual((chosen["brand"], chosen["seller"], chosen["seller_field"]),
+                         ("Fictional Brand", "Fictional Shop", "Offer.seller"))
+        self.assertTrue(extract(html, base)["multiple_products"])
+        self.assertIsNone(extract(html, base)["price"])
+
     def test_unrelated_names_are_context_not_proof(self):
         html = '<script type="application/ld+json">{"@type":"Product","brand":"Aster","offers":{"seller":{"name":"Dist Retail"}}}</script>'
         verdict = assess("https://store.test/item", date(2026, 12, 17), html=html)

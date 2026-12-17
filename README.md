@@ -26,11 +26,11 @@ Optional: opt in to a public-web check with `python -m asli --live 'YOUR_DIRECT_
 | Signal | Asli checks | What it does not show |
 | --- | --- | --- |
 | Domain age | Reads an RDAP registration event that matches the domain being checked. Under 90 days is a flag. An ICANN suffix boundary determines which domain to look up. | A new store can be legitimate. An old domain can change hands or host a malicious tenant. The date does not tell us who owns or runs the page. No usable date means unknown. |
-| Seller vs. brand | Compares the page's `Offer.seller` (or a visible-in-metadata store name when absent) with the product brand using case and whitespace normalization. | The listing can misstate either name. A mismatch is shown as context, not a fraud flag: independent retailers are common. A match does not establish brand ownership or authorized reseller status. |
-| Price | Compares the offer against a median from at least two distinct merchant domains, in the same currency and condition and with the same brand and manufacturer part number. Flags strictly more than 45% below the median. | Match quality depends on part number accuracy. The sample does not cover every variant, tax, shipping, coupon, stock status, quote time, or seller reliability. It needs separately supplied quotes; no comparison is better than a guess. |
+| Seller vs. brand | Compares the page's `Offer.seller` (or a visible-in-metadata store name when absent) with the product brand using case and whitespace normalization. Reads ProductGroup variants only when their URL identifies one exact variant. | The listing can misstate either name. A mismatch is shown as context, not a fraud flag: independent retailers are common. A match does not establish brand ownership or authorized reseller status. |
+| Price | Compares the offer against a median from at least two distinct merchant domains, in the same currency and condition and with the same brand and manufacturer part number. Flags strictly more than 45% below the median. | Match quality depends on part number accuracy. A seller-provided SKU is not assumed to be a manufacturer part number. The sample does not cover every variant, tax, shipping, coupon, stock status, quote time, or seller reliability. It needs separately supplied quotes; no comparison is better than a guess. |
 | Checkout destination | Inspects static anchors and form actions for checkout-related hints and reports their hostnames. An external host on neither the same registrable domain nor the short named-processor list is a flag. | An unrecognized host can be legitimate. A recognized payment processor does not verify the merchant. The page can hide later redirects behind JavaScript or payment steps. Asli does not open any checkout link, submit forms, run scripts, or test a transaction. |
 
-Two or more flags give **high concern**; one gives **caution**. With zero flags, any missing signal gives **insufficient evidence**. Otherwise the result is **no strong flags**, not “safe.” These thresholds are transparent demo heuristics, not calibrated probabilities.
+Two or more flags give **high concern**; one gives **caution**. With zero flags, any missing signal gives **insufficient evidence**. Otherwise the result is **no strong flags**, not “safe.” When a signal has no evidence, Asli says so rather than treating silence as safety. These thresholds are transparent demo heuristics, not calibrated probabilities.
 
 ### Live fetch boundaries
 
@@ -59,6 +59,21 @@ The CSV uses `case_id,url,label,reason,signal,date_checked,evidence_type,confide
 `price` accepts a JSON number or string. `report.json` has a JSON object root. Supported fields, all optional except the citation if the CSV lacks it, are `source_url`, `registered_on` (ISO date), `brand`, `seller`, `mpn`, `condition`, `price`, `currency`, `checkout_hosts` (array of bare hostnames) and `price_quotes` (array in the same shape as `prices.json`).
 
 Per case, the runner shows evidence type, verdict, flags and label match. It prints separate observed and reported coverage, accuracy on classified cases, trap precision, and trap recall. For these metrics only, caution/high concern map to trap and no strong flags maps to genuine. Insufficient evidence is an abstention, not a correct guess. Trap recall counts eligible abstained trap cases in its denominator; missing/invalid cases lower coverage and are shown separately. A 100% result on the tiny fictional examples is a fixture check, not an estimate of accuracy on unknown sites. Additional cases need evidence files rather than labels alone. Avoid treating many examples from one source or campaign as independent proof.
+
+### What the 40-case shoe benchmark showed
+
+The separate evaluation pack covers HOKA and On: 20 observed genuine pages across three merchant groups, and 20 historical reported traps across 12 source or campaign groups. Related rows are not independent attacks. The first 13 reported cases come from WIPO decisions, a Chilean government alert, or Forcepoint; the final seven are weaker BBB self-reports or forum reports. All registration ages below are calculated against the CSV check date, not against the original publication or incident date.
+
+| Signal | Observed genuine rows with evidence (of 20) | Reported trap rows with evidence (of 20) |
+| --- | ---: | ---: |
+| Registration date | 20 | 6 |
+| Seller or store vs. brand name | 20 (7 before variant parsing) | 1 |
+| Comparable price | 0 | 0 |
+| Visible checkout host | 12, all within the store's domain | 0 |
+
+The seller/store name differences were neutral, not flags. Both runs classified 0 of 20 observed and 0 of 20 reported cases; all 40 abstained, with no contrary predictions. Accuracy and precision on classified cases are undefined. Trap recall on eligible reported rows was 0 of 20; the observed population contained no trap cases. These are coverage findings, not estimates of real-world accuracy. The second run only changed static ProductGroup parsing and exact variant URL selection, not the risk rules or thresholds.
+
+Price comparison was implemented but could not be measured on this benchmark. G12 is the only row with two comparison quotes. The parser reads its captured $135 USD sale price for the variant, but the listing exposes a SKU and no explicit manufacturer part number, so Asli does not treat it as a validated price comparison. As a manual check, $135 is about 24.5% below the $178.75 median of the $172.50 and $185 quotes, which would not cross the 45% flag threshold. The other 39 rows have no captured comparison quotes. No new shopping or trap visits were performed to fill the gaps.
 
 ## Layout and AWS plan
 

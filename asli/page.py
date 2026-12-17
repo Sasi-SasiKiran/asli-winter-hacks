@@ -27,6 +27,54 @@ def typed(value, kind):
     return isinstance(types, list) and any(isinstance(x, str) and x.rstrip("/").rsplit("/", 1)[-1] == kind for x in types)
 
 
+def referenced_name(value, nodes):
+    direct = name(value)
+    if direct:
+        return direct
+    ref = value.get("@id") if isinstance(value, dict) else None
+    if not isinstance(ref, str):
+        return None
+    names = {n for node in nodes if node.get("@id") == ref and (n := name(node.get("name")))}
+    return next(iter(names)) if len(names) == 1 else None
+
+
+def offer_records(product):
+    return [o for o in objects(product.get("offers")) if not typed(o, "AggregateOffer")]
+
+
+def resource(value, url):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed, host, port = public_shape(urljoin(url, value.strip()))
+    except (FetchError, ValueError):
+        return None
+    return (parsed.scheme, host, port, parsed.path or "/", parsed.query)
+
+
+def select_product(nodes, url):
+    """Use exact link identity to select a variant; preserve a lone group's brand."""
+    groups = [n for n in nodes if typed(n, "ProductGroup")]
+    records = [(n, {}) for n in nodes if typed(n, "Product")]
+    for group in groups:
+        records.extend((v, group) for v in objects(group.get("hasVariant")) if typed(v, "Product"))
+    target = resource(url, url)
+    matched = [(product, group) for product, group in records
+               if target in [u for item in [product, *offer_records(product)]
+                             if (u := resource(item.get("url"), url))]]
+    if len(matched) == 1:
+        product, group = matched[0]
+    elif not groups and len(records) == 1:
+        product, group = records[0]
+    else:
+        return {}, {}, groups[0] if len(groups) == 1 else {}, len(records) > 1
+    offers = offer_records(product)
+    exact_offers = [o for o in offers if resource(o.get("url"), url) == target]
+    if exact_offers:
+        offers = exact_offers
+    return product, offers[0] if len(offers) == 1 else {}, group, len(offers) > 1
+
+
 class EvidenceParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -91,13 +139,11 @@ def extract(html, url):
         nodes.append(node)
         for field in ("@graph", "mainEntity"):
             pending.extend(objects(node.get(field)))
-    products = [p for p in nodes if typed(p, "Product")]
-    product = products[0] if len(products) == 1 else {}
-    offers = [o for o in objects(product.get("offers")) if not typed(o, "AggregateOffer")]
-    offer = offers[0] if len(offers) == 1 else {}
-    publishers = {name(p.get("name")) for p in nodes if typed(p, "Organization") or typed(p, "Store")} - {None}
+    product, offer, group, ambiguous = select_product(nodes, url)
+    publishers = {name(p.get("name")) for p in nodes if any(typed(p, t) for t in ("Organization", "Store", "OnlineStore"))} - {None}
     store = parser.meta.get("og:site_name") or (next(iter(publishers)) if len(publishers) == 1 else None)
-    seller = name(offer.get("seller"))
+    seller = referenced_name(offer.get("seller"), nodes)
+    brand = referenced_name(product.get("brand") or group.get("brand"), nodes)
     checkout = set()
     base = url
     if parser.base:
@@ -114,8 +160,8 @@ def extract(html, url):
             continue
         if host in PAYMENT_HOSTS or checkout_hint(target.path) or checkout_hint(target.query) or checkout_hint(text):
             checkout.add(host)
-    return {"brand": name(product.get("brand")), "mpn": name(product.get("mpn")),
+    return {"brand": brand, "mpn": name(product.get("mpn")), "sku": name(product.get("sku")),
             "seller": seller or store, "seller_field": "Offer.seller" if seller else "page store name",
             "condition": offer.get("itemCondition"), "price": offer.get("price"),
             "currency": offer.get("priceCurrency"), "checkout_hosts": sorted(checkout),
-            "multiple_products": len(products) > 1 or len(offers) > 1}
+            "multiple_products": ambiguous}
