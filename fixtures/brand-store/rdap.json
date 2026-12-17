@@ -1,0 +1,10 @@
+{
+  "objectClassName": "domain",
+  "ldhName": "asterfrost.test",
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2018-03-21T00:00:00Z"
+    }
+  ]
+}

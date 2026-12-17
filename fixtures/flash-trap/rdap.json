@@ -1,0 +1,10 @@
+{
+  "objectClassName": "domain",
+  "ldhName": "frost-flash.test",
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2026-12-01T00:00:00Z"
+    }
+  ]
+}

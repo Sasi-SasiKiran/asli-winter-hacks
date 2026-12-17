@@ -1,0 +1,9 @@
+{
+  "source_url": "https://research-example.test/synthetic-note",
+  "registered_on": "2026-11-30",
+  "brand": "Aster Frost",
+  "seller": "Festive Dispatch",
+  "checkout_hosts": [
+    "gift-transfer.test"
+  ]
+}

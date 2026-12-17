@@ -1,0 +1,5 @@
+case_id,url,label,reason,signal,date_checked,evidence_type,confidence,source_url,source_date,group_id,fixture_dir
+synthetic-brand,https://asterfrost.test/products/af-h100,genuine,Fictional brand-store baseline,,2026-12-17,observed,synthetic,,,aster,brand-store
+synthetic-trap,hxxps://frost-flash[.]test/products/af-h100,trap,Fictional suspicious pattern,domain_age;price_gap;checkout_host,2026-12-17,observed,synthetic,,,flash,flash-trap
+synthetic-thin,https://winter-board.test/products/af-h100,genuine,Fictional page with missing evidence,,2026-12-17,observed,synthetic,,,board,thin-listing
+synthetic-report,hxxps://festive-dispatch[.]test/products/af-h100,trap,Fictional report shows recent registration and external checkout,domain_age;checkout_host,2026-12-17,reported,synthetic,hxxps://research-example[.]test/synthetic-note,2026-12-17,dispatch,report-example

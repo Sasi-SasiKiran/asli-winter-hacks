@@ -1,0 +1,26 @@
+[
+  {
+    "merchant_host": "north-retail.test",
+    "brand": "Aster Frost",
+    "mpn": "AF-H100",
+    "condition": "new",
+    "price": "2499.00",
+    "currency": "INR"
+  },
+  {
+    "merchant_host": "east-retail.test",
+    "brand": "Aster Frost",
+    "mpn": "AF-H100",
+    "condition": "new",
+    "price": "2699.00",
+    "currency": "INR"
+  },
+  {
+    "merchant_host": "west-retail.test",
+    "brand": "Aster Frost",
+    "mpn": "AF-H100",
+    "condition": "new",
+    "price": "2399.00",
+    "currency": "INR"
+  }
+]

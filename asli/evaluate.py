@@ -1,0 +1,126 @@
+"""Offline evaluation with per-case provenance and separate population metrics."""
+import csv
+from datetime import date
+import io
+from pathlib import Path
+import re
+
+from .engine import say
+from .fetch import FetchError
+from .local import fixture_index, folder_evidence, offline, read_json, read_text
+
+LABELS = {"trap": "trap", "scam": "trap", "fraud": "trap", "fake": "trap", "1": "trap",
+          "genuine": "genuine", "legitimate": "genuine", "legit": "genuine", "0": "genuine"}
+KINDS = ("observed", "reported")
+
+
+def normalize_url(value):
+    scheme, delimiter, rest = value.strip().partition("://")
+    replacements = {"hxxp": "http", "hxxps": "https"}
+    scheme = replacements.get(scheme.casefold(), scheme)
+    boundary = re.search(r"[/#?]", rest)
+    i = boundary.start() if boundary else len(rest)
+    return scheme + delimiter + rest[:i].replace("[.]", ".") + rest[i:] if delimiter else value
+
+
+def scoped_path(root, value):
+    if Path(value).is_absolute():
+        raise ValueError("Fixture paths must be relative to the CSV directory.")
+    path = (root / value).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("Fixture path leaves the CSV directory.")
+    return path
+
+
+def safe_folder(root, directory, kind):
+    names = ("report.json",) if kind == "reported" else ("product.html", "rdap.json", "prices.json")
+    for name in names:
+        if not (directory / name).resolve().is_relative_to(root):
+            raise ValueError("Fixture file leaves the CSV directory.")
+    return folder_evidence(directory, kind)
+
+
+def evaluate(csv_path):
+    root = Path(csv_path).resolve().parent
+    reader = csv.DictReader(io.StringIO(read_text(csv_path), newline=""))
+    header = [re.sub(r"[ -]+", "_", (field or "").strip().casefold()) for field in reader.fieldnames or []]
+    if not {"url", "label"}.issubset(header) or len(header) != len(set(header)):
+        raise ValueError("CSV needs unique field names including url and label.")
+    reader.fieldnames = header
+    fixtures = fixture_index()
+    cases = []
+    for i, row in enumerate(reader, 1):
+        if None in row:
+            raise ValueError(f"Row {i} has extra cells; quote values containing commas.")
+        v = lambda name: (row.get(name) or "").strip()
+        kind = v("evidence_type").casefold() or "observed"
+        label = LABELS.get(v("label").casefold())
+        result = {"case_id": say(v("case_id") or f"row-{i}", 50), "evidence_type": kind if kind in KINDS else "unknown",
+                  "label": label, "verdict": "unscored", "flagged": [], "predicted": None, "matched": None}
+        cases.append(result)
+        try:
+            if not label or kind not in KINDS or not v("url"):
+                raise ValueError("Missing URL or unsupported label/evidence type.")
+            url = normalize_url(v("url"))  # internal only, never returned or fetched
+            pointer = v("fixture_dir") or v("fixture")
+            raw_date = v("date_checked") or v("as_of")
+            if pointer:
+                evidence = safe_folder(root, scoped_path(root, pointer), kind)
+            elif kind == "observed" and v("product_html") and v("rdap_json"):
+                evidence = {"html": read_text(scoped_path(root, v("product_html"))),
+                            "rdap": read_json(scoped_path(root, v("rdap_json"))),
+                            "quotes": read_json(scoped_path(root, v("price_json"))) if v("price_json") else None}
+            elif (directory := fixtures.get(url)) and kind == "observed":
+                evidence = folder_evidence(directory, kind)
+                raw_date = raw_date or read_json(directory / "case.json")["as_of"]
+            else:
+                raise ValueError("No corresponding offline evidence files.")
+            if kind == "reported" and not (v("source_url") or evidence.get("source_url")):
+                raise ValueError("Reported evidence needs a source URL.")
+            if not raw_date:
+                raise ValueError("Missing as-of date; use date_checked (YYYY-MM-DD).")
+            verdict = offline(url, date.fromisoformat(raw_date), evidence, kind)
+            predicted = {"high_concern": "trap", "caution": "trap", "no_strong_flags": "genuine"}.get(verdict["verdict"])
+            result.update(verdict=verdict["verdict"], flagged=verdict["flagged"], predicted=predicted,
+                          matched=(predicted == label) if predicted else None)
+        except (OSError, ValueError, FetchError, RecursionError) as exc:
+            result["note"] = say(exc, 140)
+    return {"cases": cases, "populations": {kind: metrics([c for c in cases if c["evidence_type"] == kind]) for kind in KINDS},
+            "unsupported_rows": sum(c["evidence_type"] == "unknown" for c in cases)}
+
+
+def ratio(numerator, denominator):
+    return numerator / denominator if denominator else None
+
+
+def metrics(cases):
+    eligible = [c for c in cases if c["verdict"] != "unscored"]
+    classified = [c for c in eligible if c["predicted"] is not None]
+    tp = sum(c["label"] == c["predicted"] == "trap" for c in classified)
+    fp = sum(c["label"] == "genuine" and c["predicted"] == "trap" for c in classified)
+    tn = sum(c["label"] == c["predicted"] == "genuine" for c in classified)
+    fn = sum(c["label"] == "trap" and c["predicted"] == "genuine" for c in classified)
+    return {"rows": len(cases), "eligible": len(eligible), "unscored": len(cases)-len(eligible),
+            "abstained": len(eligible)-len(classified), "classified": len(classified), "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+            "classification_coverage": ratio(len(classified), len(cases)),
+            "accuracy_on_classified": ratio(tp + tn, len(classified)), "trap_precision": ratio(tp, tp + fp),
+            "trap_recall_on_eligible": ratio(tp, sum(c["label"] == "trap" for c in eligible))}
+
+
+def lines(report):
+    def pct(value):
+        return "n/a" if value is None else f"{value:.1%}"
+
+    for case in report["cases"]:
+        flags = ",".join(case["flagged"]) or "none"
+        verdict = case["verdict"]
+        outcome = "match" if case["matched"] else "mismatch" if case["matched"] is False else "not scored"
+        detail = f" | {case['note']}" if case.get("note") else ""
+        yield f"{case['case_id']} | {case['evidence_type']} | {verdict} | flags: {flags} | {outcome}{detail}"
+    for kind, m in report["populations"].items():
+        yield (f"{kind}: {m['classified']}/{m['rows']} classified (coverage {pct(m['classification_coverage'])}); "
+               f"{m['abstained']} abstained, {m['unscored']} missing/invalid; "
+               f"accuracy on classified {pct(m['accuracy_on_classified'])}, trap precision {pct(m['trap_precision'])}, "
+               f"trap recall on eligible {pct(m['trap_recall_on_eligible'])}.")
+    if report["unsupported_rows"]:
+        yield f"Unsupported evidence type: {report['unsupported_rows']} row(s)."
