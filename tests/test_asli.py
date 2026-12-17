@@ -120,7 +120,7 @@ class FetchTests(unittest.TestCase):
 
 class EngineTests(unittest.TestCase):
     def test_synthetic_fixtures(self):
-        expectations = {"brand-store": "no_strong_flags", "flash-trap": "high_concern", "thin-listing": "insufficient_evidence"}
+        expectations = {"brand-store": "no_strong_flags", "flash-trap": "strong_flags", "thin-listing": "insufficient_evidence"}
         for key, expected in expectations.items():
             with self.subTest(key=key):
                 meta = json.loads((FIXTURES / key / "case.json").read_text())
@@ -187,7 +187,22 @@ class EngineTests(unittest.TestCase):
         result = assess_report("https://store.test/item", date(2026, 12, 17), report)
         self.assertEqual(result["source"], "reported")
         self.assertTrue(result["signals"][0]["evidence"].startswith("The report lists"))
-        self.assertEqual(result["verdict"], "high_concern")
+        self.assertEqual(result["verdict"], "strong_flags")
+
+    def test_missing_checks_do_not_veto_partial_evidence(self):
+        url, as_of = "https://shop.test/x", date(2026, 12, 17)
+        old = {"ldhName": "shop.test", "events": [{"eventAction": "registration", "eventDate": "2000-01-01"}]}
+        fresh = {"ldhName": "shop.test", "events": [{"eventAction": "registration", "eventDate": "2026-12-01"}]}
+        just_a_date = assess(url, as_of, rdap=old)
+        partial = assess(url, as_of, rdap=old, html='<a href="/checkout">Checkout</a>')
+        one_flag = assess(url, as_of, rdap=fresh)
+        self.assertEqual(just_a_date["verdict"], "insufficient_evidence")
+        self.assertEqual(partial["verdict"], "no_strong_flags")
+        self.assertEqual(partial["checked"], ["domain_age", "checkout_host"])
+        self.assertEqual(partial["gaps"], ["seller_brand", "price_gap"])
+        self.assertIn("missing evidence is not safety", partial["next_step"])
+        self.assertEqual(one_flag["verdict"], "strong_flags")
+        self.assertEqual(one_flag["flagged"], ["domain_age"])
 
     def test_eval_is_offline_and_separates_populations(self):
         with patch("asli.fetch.get_once", side_effect=AssertionError("network")):

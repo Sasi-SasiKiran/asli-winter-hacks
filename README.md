@@ -15,7 +15,7 @@ python -m asli --eval fixtures/demo.csv
 python -m unittest discover -s tests -v
 ```
 
-Use `python -m asli` for a paste prompt, or add `--json` for a machine-readable result. The default mode accepts only bundled fixture URLs and never uses the network. All bundled products, storefronts, prices, registration records, and reports are invented. Their domains use `.test`. The demos are a brand store with no strong flags, a trap with three flags, and a sparse listing with insufficient evidence.
+Use `python -m asli` for a paste prompt, or add `--json` for a machine-readable result. The default mode accepts only bundled fixture URLs and never uses the network. All bundled products, storefronts, prices, registration records, and reports are invented. Their domains use `.test`. The demos are a brand store with no strong flags on checks that ran, a trap with three flags, and a sparse listing with insufficient evidence.
 
 Optional: opt in to a public-web check with `python -m asli --live 'YOUR_DIRECT_PRODUCT_URL'`. An HTTPS product request goes to the pasted host. A registry lookup goes through `rdap.org` and may go to the registry it names; it sends only the store's registrable domain. HTTP is allowed, but traffic can be read or altered on the network. Don't paste account, checkout, or session-bearing links. `--prices path/to/prices.json` adds quotes you have sourced separately. Live mode does not shop for comparison prices, and sites that block static requests or require JavaScript may return little or no evidence. The live adapter has offline transport tests, not a live test against real merchants or scams.
 
@@ -30,7 +30,7 @@ Optional: opt in to a public-web check with `python -m asli --live 'YOUR_DIRECT_
 | Price | Compares the offer against a median from at least two distinct merchant domains, in the same currency and condition and with the same brand and manufacturer part number. Flags strictly more than 45% below the median. | Match quality depends on part number accuracy. A seller-provided SKU is not assumed to be a manufacturer part number. The sample does not cover every variant, tax, shipping, coupon, stock status, quote time, or seller reliability. It needs separately supplied quotes; no comparison is better than a guess. |
 | Checkout destination | Inspects static anchors and form actions for checkout-related hints and reports their hostnames. An external host on neither the same registrable domain nor the short named-processor list is a flag. | An unrecognized host can be legitimate. A recognized payment processor does not verify the merchant. The page can hide later redirects behind JavaScript or payment steps. Asli does not open any checkout link, submit forms, run scripts, or test a transaction. |
 
-Two or more flags give **high concern**; one gives **caution**. With zero flags, any missing signal gives **insufficient evidence**. Otherwise the result is **no strong flags**, not “safe.” When a signal has no evidence, Asli says so rather than treating silence as safety. These thresholds are transparent demo heuristics, not calibrated probabilities.
+One or more fired flags give **strong flags**. With no flags and evidence for at least two checks, the result is **no strong flags on the checks that ran**. If only zero or one check has evidence and no flags fire, the result is **insufficient evidence**. Every result shows which checks had evidence and says why the others could not run. Asli names missing evidence rather than treating silence as safety. These thresholds are transparent demo heuristics, not calibrated probabilities.
 
 ### Live fetch boundaries
 
@@ -58,7 +58,7 @@ The CSV uses `case_id,url,label,reason,signal,date_checked,evidence_type,confide
 
 `price` accepts a JSON number or string. `report.json` has a JSON object root. Supported fields, all optional except the citation if the CSV lacks it, are `source_url`, `registered_on` (ISO date), `brand`, `seller`, `mpn`, `condition`, `price`, `currency`, `checkout_hosts` (array of bare hostnames) and `price_quotes` (array in the same shape as `prices.json`).
 
-Per case, the runner shows evidence type, verdict, flags and label match. It prints separate observed and reported coverage, accuracy on classified cases, trap precision, and trap recall. For these metrics only, caution/high concern map to trap and no strong flags maps to genuine. Insufficient evidence is an abstention, not a correct guess. Trap recall counts eligible abstained trap cases in its denominator; missing/invalid cases lower coverage and are shown separately. A 100% result on the tiny fictional examples is a fixture check, not an estimate of accuracy on unknown sites. Additional cases need evidence files rather than labels alone. Avoid treating many examples from one source or campaign as independent proof.
+Per case, the runner shows evidence type, verdict, fired flags, named gaps and label match. It prints separate outcome counts and coverage for observed and reported cases. For optional binary metrics only, strong flags map to trap and no strong flags maps to genuine. A match against a single-class population is not an estimate of accuracy on a mixed population. Insufficient evidence is an abstention, not a correct guess. Trap recall counts eligible abstained trap cases in its denominator; missing/invalid cases lower coverage and are shown separately. A 100% result on the tiny fictional examples is a fixture check, not an estimate of accuracy on unknown sites. Additional cases need evidence files rather than labels alone. Avoid treating many examples from one source or campaign as independent proof.
 
 ### What the 40-case shoe benchmark showed
 
@@ -71,7 +71,15 @@ The separate evaluation pack covers HOKA and On: 20 observed genuine pages acros
 | Comparable price | 0 | 0 |
 | Visible checkout host | 12, all within the store's domain | 0 |
 
-The seller/store name differences were neutral, not flags. Both runs classified 0 of 20 observed and 0 of 20 reported cases; all 40 abstained, with no contrary predictions. Accuracy and precision on classified cases are undefined. Trap recall on eligible reported rows was 0 of 20; the observed population contained no trap cases. These are coverage findings, not estimates of real-world accuracy. The second run only changed static ProductGroup parsing and exact variant URL selection, not the risk rules or thresholds.
+The seller/store name differences were neutral, not flags. The initial outcome model abstained on all 40 rows, both before and after the static ProductGroup parser fix. The current model reports partial evidence without a missing check vetoing the whole verdict:
+
+| Outcome | Observed genuine (20) | Reported trap (20) |
+| --- | ---: | ---: |
+| Strong flags | 0 | 0 |
+| No strong flags on checks that ran | 20 | 0 |
+| Insufficient evidence | 0 | 20 |
+
+No flags fired and no case was given a verdict contrary to its label. The 20 historical trap cases still abstained, so trap detection was 0 of 20 on this set. The observed pages all lack a validated price comparison; eight also lack a visible checkout host. The reported cases had at most one check with evidence. This is a change in whether partial evidence is shown, not better trap detection. Signal thresholds did not change, and neither population alone supports a real-world accuracy claim.
 
 Price comparison was implemented but could not be measured on this benchmark. G12 is the only row with two comparison quotes. The parser reads its captured $135 USD sale price for the variant, but the listing exposes a SKU and no explicit manufacturer part number, so Asli does not treat it as a validated price comparison. As a manual check, $135 is about 24.5% below the $178.75 median of the $172.50 and $185 quotes, which would not cross the 45% flag threshold. The other 39 rows have no captured comparison quotes. No new shopping or trap visits were performed to fill the gaps.
 

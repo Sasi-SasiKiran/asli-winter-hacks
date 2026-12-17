@@ -12,6 +12,7 @@ from .local import fixture_index, folder_evidence, offline, read_json, read_text
 LABELS = {"trap": "trap", "scam": "trap", "fraud": "trap", "fake": "trap", "1": "trap",
           "genuine": "genuine", "legitimate": "genuine", "legit": "genuine", "0": "genuine"}
 KINDS = ("observed", "reported")
+STATES = ("strong_flags", "no_strong_flags", "insufficient_evidence")
 
 
 def normalize_url(value):
@@ -56,7 +57,7 @@ def evaluate(csv_path):
         kind = v("evidence_type").casefold() or "observed"
         label = LABELS.get(v("label").casefold())
         result = {"case_id": say(v("case_id") or f"row-{i}", 50), "evidence_type": kind if kind in KINDS else "unknown",
-                  "label": label, "verdict": "unscored", "flagged": [], "predicted": None, "matched": None}
+                  "label": label, "verdict": "unscored", "flagged": [], "checked": [], "gaps": [], "predicted": None, "matched": None}
         cases.append(result)
         try:
             if not label or kind not in KINDS or not v("url"):
@@ -80,8 +81,9 @@ def evaluate(csv_path):
             if not raw_date:
                 raise ValueError("Missing as-of date; use date_checked (YYYY-MM-DD).")
             verdict = offline(url, date.fromisoformat(raw_date), evidence, kind)
-            predicted = {"high_concern": "trap", "caution": "trap", "no_strong_flags": "genuine"}.get(verdict["verdict"])
-            result.update(verdict=verdict["verdict"], flagged=verdict["flagged"], predicted=predicted,
+            predicted = {"strong_flags": "trap", "no_strong_flags": "genuine"}.get(verdict["verdict"])
+            result.update(verdict=verdict["verdict"], flagged=verdict["flagged"], checked=verdict["checked"],
+                          gaps=verdict["gaps"], predicted=predicted,
                           matched=(predicted == label) if predicted else None)
         except (OSError, ValueError, FetchError, RecursionError) as exc:
             result["note"] = say(exc, 140)
@@ -100,7 +102,8 @@ def metrics(cases):
     fp = sum(c["label"] == "genuine" and c["predicted"] == "trap" for c in classified)
     tn = sum(c["label"] == c["predicted"] == "genuine" for c in classified)
     fn = sum(c["label"] == "trap" and c["predicted"] == "genuine" for c in classified)
-    return {"rows": len(cases), "eligible": len(eligible), "unscored": len(cases)-len(eligible),
+    return {"states": {state: sum(c["verdict"] == state for c in eligible) for state in STATES},
+            "rows": len(cases), "eligible": len(eligible), "unscored": len(cases)-len(eligible),
             "abstained": len(eligible)-len(classified), "classified": len(classified), "tp": tp, "fp": fp, "tn": tn, "fn": fn,
             "classification_coverage": ratio(len(classified), len(cases)),
             "accuracy_on_classified": ratio(tp + tn, len(classified)), "trap_precision": ratio(tp, tp + fp),
@@ -114,11 +117,15 @@ def lines(report):
     for case in report["cases"]:
         flags = ",".join(case["flagged"]) or "none"
         verdict = case["verdict"]
+        gaps = ",".join(case["gaps"]) if case["gaps"] else "none listed"
         outcome = "match" if case["matched"] else "mismatch" if case["matched"] is False else "not scored"
         detail = f" | {case['note']}" if case.get("note") else ""
-        yield f"{case['case_id']} | {case['evidence_type']} | {verdict} | flags: {flags} | {outcome}{detail}"
+        yield f"{case['case_id']} | {case['evidence_type']} | {verdict} | flags: {flags} | gaps: {gaps} | {outcome}{detail}"
     for kind, m in report["populations"].items():
-        yield (f"{kind}: {m['classified']}/{m['rows']} classified (coverage {pct(m['classification_coverage'])}); "
+        k = m["states"]
+        yield (f"{kind}: {k['strong_flags']} strong flags, {k['no_strong_flags']} no strong flags on checks run, "
+               f"{k['insufficient_evidence']} insufficient evidence, {m['unscored']} invalid/missing.")
+        yield (f"  {m['classified']}/{m['rows']} classified (coverage {pct(m['classification_coverage'])}); "
                f"{m['abstained']} abstained, {m['unscored']} missing/invalid; "
                f"accuracy on classified {pct(m['accuracy_on_classified'])}, trap precision {pct(m['trap_precision'])}, "
                f"trap recall on eligible {pct(m['trap_recall_on_eligible'])}.")

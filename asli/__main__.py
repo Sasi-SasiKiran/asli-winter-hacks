@@ -42,7 +42,11 @@ def main(argv=None):
             print(json.dumps(result, indent=2, ensure_ascii=True))
         else:
             for item in result if isinstance(result, list) else [result]:
-                print(f"{item['host']} [{item['source']}, as of {item['as_of']}]: {item['verdict'].replace('_', ' ').upper()}")
+                verdict = item["verdict"].replace("_", " ").upper()
+                if item["verdict"] == "no_strong_flags":
+                    verdict += " ON CHECKS THAT RAN"
+                print(f"{item['host']} [{item['source']}, as of {item['as_of']}]: {verdict}")
+                print(f"  Checks with evidence: {len(item['checked'])}/{len(item['signals'])}.")
                 for evidence in item["signals"]:
                     print(f"  {evidence['id']} [{evidence['state']}]: {evidence['evidence']}")
                 for note in item["acquisition_notes"]:

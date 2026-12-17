@@ -11,7 +11,7 @@ from .page import extract
 
 RECENT_DAYS = 90
 PRICE_CUTOFF = Decimal("0.55")
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"
 
 
 def say(value, limit=100):
@@ -95,8 +95,14 @@ def price_signal(host, page, quotes):
     brand, mpn = normalized(page.get("brand")), normalized(page.get("mpn"))
     cond, cur = condition(page.get("condition")), normalized(page.get("currency")).upper()
     listing = amount(page.get("price"))
-    if page.get("multiple_products") or not (brand and mpn and cond in {"new", "used", "refurbished", "damaged"} and re.fullmatch(r"[A-Z]{3}", cur) and listing):
-        return signal(key, "unknown", "No single offer with a readable price, currency, brand, part number and condition.")
+    if page.get("multiple_products"):
+        return signal(key, "unknown", "No single product offer could be selected.")
+    gaps = [name for name, available in (
+        ("price", listing), ("currency", re.fullmatch(r"[A-Z]{3}", cur)), ("brand", brand),
+        ("manufacturer part number", mpn), ("condition", cond in {"new", "used", "refurbished", "damaged"}),
+    ) if not available]
+    if gaps:
+        return signal(key, "unknown", "Missing or unreadable for a comparable offer: " + ", ".join(gaps) + ".")
     merchants = {}
     for quote in quotes if isinstance(quotes, list) else []:
         if not isinstance(quote, dict):
@@ -173,15 +179,15 @@ def assess_report(url, as_of, report):
 
 def summarize(host, as_of, source, signals, acquisition):
     flagged = [s["id"] for s in signals if s["state"] == "flag"]
-    if len(flagged) >= 2:
-        verdict, action = "high_concern", "Do not enter payment details; find the product on a retailer you can verify independently."
-    elif flagged:
-        verdict, action = "caution", "Pause and verify the store and offer independently before sharing personal or payment details."
-    elif any(s["state"] == "unknown" for s in signals):
-        verdict, action = "insufficient_evidence", "Verify the seller and offer independently; missing evidence is not a safety check."
+    gaps = [s["id"] for s in signals if s["state"] == "unknown"]
+    checked = [s["id"] for s in signals if s["state"] != "unknown"]
+    if flagged:
+        verdict, action = "strong_flags", "Pause and verify the store and offer independently before sharing payment details."
+    elif len(checked) < 2:
+        verdict, action = "insufficient_evidence", "Too few checks had evidence; verify the store and offer independently."
     else:
-        verdict, action = "no_strong_flags", "Still verify the seller and checkout independently; this is not an endorsement."
+        verdict, action = "no_strong_flags", "Verify the seller and checkout independently; missing evidence is not safety."
     return {"engine_version": ENGINE_VERSION, "as_of": as_of.isoformat(), "source": source, "host": host,
-            "verdict": verdict, "flagged": flagged, "signals": signals, "next_step": action,
-            "disclaimer": "Evidence-based risk estimate, not proof of fraud or a guarantee of safety.",
+            "verdict": verdict, "flagged": flagged, "checked": checked, "gaps": gaps, "signals": signals,
+            "next_step": action, "disclaimer": "Evidence-based risk estimate, not proof of fraud or a guarantee of safety.",
             "acquisition_notes": list(acquisition or [])}
