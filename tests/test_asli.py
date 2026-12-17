@@ -208,7 +208,9 @@ class EngineTests(unittest.TestCase):
         with patch("asli.fetch.get_once", side_effect=AssertionError("network")):
             result = evaluate.evaluate(FIXTURES / "demo.csv")
         self.assertEqual(result["populations"]["observed"]["classified"], 2)
-        self.assertEqual(result["populations"]["reported"]["classified"], 1)
+        self.assertEqual(result["populations"]["reported"]["states"]["strong_flags"], 1)
+        self.assertNotIn("classified", result["populations"]["reported"])
+        self.assertIsNone(result["cases"][3]["matched"])
         self.assertEqual(result["cases"][1]["predicted"], "trap")
         self.assertNotIn("https://frost-flash.test", json.dumps(result))
 

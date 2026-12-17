@@ -58,30 +58,26 @@ The CSV uses `case_id,url,label,reason,signal,date_checked,evidence_type,confide
 
 `price` accepts a JSON number or string. `report.json` has a JSON object root. Supported fields, all optional except the citation if the CSV lacks it, are `source_url`, `registered_on` (ISO date), `brand`, `seller`, `mpn`, `condition`, `price`, `currency`, `checkout_hosts` (array of bare hostnames) and `price_quotes` (array in the same shape as `prices.json`).
 
-Per case, the runner shows evidence type, verdict, fired flags, named gaps and label match. It prints separate outcome counts and coverage for observed and reported cases. For optional binary metrics only, strong flags map to trap and no strong flags maps to genuine. A match against a single-class population is not an estimate of accuracy on a mixed population. Insufficient evidence is an abstention, not a correct guess. Trap recall counts eligible abstained trap cases in its denominator; missing/invalid cases lower coverage and are shown separately. A 100% result on the tiny fictional examples is a fixture check, not an estimate of accuracy on unknown sites. Additional cases need evidence files rather than labels alone. Avoid treating many examples from one source or campaign as independent proof.
+Per case, the runner shows evidence type, verdict, fired flags and named gaps. For observed fixtures it also gives a label match when a verdict is possible. It counts strong flags on genuine observed cases as false alarms and shows the denominator. Reported rows are an evidence-availability audit only and do not receive label matches or a detection score.
 
-### What the 40-case shoe benchmark showed
+### Measured: false alarms on genuine storefront pages
 
-The separate evaluation pack covers HOKA and On: 20 observed genuine pages across three merchant groups, and 20 historical reported traps across 12 source or campaign groups. Related rows are not independent attacks. The first 13 reported cases come from WIPO decisions, a Chilean government alert, or Forcepoint; the final seven are weaker BBB self-reports or forum reports. All registration ages below are calculated against the CSV check date, not against the original publication or incident date.
+We checked 20 genuine HOKA and On storefront pages across three merchant groups, using real saved product pages and real registry records. Asli returned a usable result on all 20: **no strong flags on the checks that ran, with zero false alarms in this sample**. Every row named the checks it could not run. This measures false alarms on these pages, not the chance that an unknown store is safe.
 
-| Signal | Observed genuine rows with evidence (of 20) | Reported trap rows with evidence (of 20) |
+| Signal | Observed genuine rows with usable evidence | Historical report rows with usable evidence (audit only) |
 | --- | ---: | ---: |
-| Registration date | 20 | 6 |
-| Seller or store vs. brand name | 20 (7 before variant parsing) | 1 |
-| Comparable price | 0 | 0 |
-| Visible checkout host | 12, all within the store's domain | 0 |
+| Registration date | 20/20 | 6/20 |
+| Seller or store vs. brand name | 20/20 (7/20 before variant parsing) | 1/20 |
+| Comparable price | 0/20 | 0/20 |
+| Visible checkout host | 12/20, all within the store's domain | 0/20 |
 
-The seller/store name differences were neutral, not flags. The initial outcome model abstained on all 40 rows, both before and after the static ProductGroup parser fix. The current model reports partial evidence without a missing check vetoing the whole verdict:
+Price was a named gap on all 20 genuine pages because no row had quotes the engine could use. G12 was the only row with two captured comparison quotes. Its $135 USD sale was about 24.5% below the $178.75 quote median, below the 45% cutoff as a manual check. The page identified the variant by SKU, not by explicit manufacturer part number, so Asli did not count it as a validated price check. The other 19 genuine pages had no captured quotes. Eight pages also lacked a visible checkout destination. The initial outcome model abstained on all 20; the current model shows partial findings without changing any signal cutoff.
 
-| Outcome | Observed genuine (20) | Reported trap (20) |
-| --- | ---: | ---: |
-| Strong flags | 0 | 0 |
-| No strong flags on checks that ran | 20 | 0 |
-| Insufficient evidence | 0 | 20 |
+### Demonstrated, not measured: detection
 
-No flags fired and no case was given a verdict contrary to its label. The 20 historical trap cases still abstained, so trap detection was 0 of 20 on this set. The observed pages all lack a validated price comparison; eight also lack a visible checkout host. The reported cases had at most one check with evidence. This is a change in whether partial evidence is shown, not better trap detection. Signal thresholds did not change, and neither population alone supports a real-world accuracy claim.
+The fictional trap fixture exercises three flags end to end: recent registration, unusually low comparable price, and an unrecognized external checkout host. Detection **was not measured on real traps**. The historical reports did not have the product, comparison and checkout evidence needed to recreate those checks offline. Capturing such evidence live would mean our machine visiting known-bad sites, which we deliberately did not do. The reports are an evidence-availability audit, not a fraud detection test.
 
-Price comparison was implemented but could not be measured on this benchmark. G12 is the only row with two comparison quotes. The parser reads its captured $135 USD sale price for the variant, but the listing exposes a SKU and no explicit manufacturer part number, so Asli does not treat it as a validated price comparison. As a manual check, $135 is about 24.5% below the $178.75 median of the $172.50 and $185 quotes, which would not cross the 45% flag threshold. The other 39 rows have no captured comparison quotes. No new shopping or trap visits were performed to fill the gaps.
+To close the gap, a separate evaluation would need current captures of confirmed malicious storefronts from a public blocklist and the same checks on those captures; collecting them would mean contacting known-bad sites and risk exposing the collector to tracking, hostile content, or malware.
 
 ## Layout and AWS plan
 
