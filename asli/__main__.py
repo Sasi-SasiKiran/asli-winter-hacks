@@ -14,20 +14,29 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--demo", action="store_true", help="Check all included synthetic fixtures offline.")
     action.add_argument("--eval", metavar="CSV", help="Evaluate independent fixture evidence offline.")
+    action.add_argument("--serve", action="store_true", help="Open the local judge screen at http://127.0.0.1:PORT.")
     parser.add_argument("url", nargs="?", help="Product URL. With no arguments, paste a bundled fixture URL when prompted.")
     parser.add_argument("--live", action="store_true", help="Explicitly permit a public product fetch and registry lookup.")
     parser.add_argument("--prices", metavar="JSON", help="Use locally sourced comparison quotes in live mode.")
     parser.add_argument("--state-dir", metavar="DIR", help="Optionally save local verdict snapshots and cache complete live acquisitions.")
+    parser.add_argument("--port", type=int, default=8000, help="Port for --serve (default 8000, loopback only).")
     parser.add_argument("--json", action="store_true", help="Output JSON instead of text.")
     args = parser.parse_args(argv)
-    if (args.demo or args.eval) and (args.url or args.live) or (args.prices and not args.live) or (args.eval and args.state_dir):
-        parser.error("--demo and --eval are offline; --prices requires --live; --eval does not write local state.")
+    if ((args.demo or args.eval) and (args.url or args.live or args.serve)) or (args.serve and args.url) \
+            or (args.prices and not args.live) or (args.eval and args.state_dir) or (args.port != 8000 and not args.serve) \
+            or (args.serve and args.json):
+        parser.error("--demo, --eval and --serve are separate; --serve takes no URL; --prices requires --live; "
+                     "--eval writes no local state; --port needs --serve.")
     try:
         if args.eval:
             result = evaluate(args.eval)
             print(json.dumps(result, indent=2, ensure_ascii=True) if args.json else "\n".join(lines(result)))
             return 0
         state = LocalState(args.state_dir) if args.state_dir else None
+        if args.serve:
+            from .web import serve
+            serve(args.port, live=args.live, state=state)
+            return 0
         if args.demo:
             result = [handler({"url": url}, state=state) for url in fixture_index()]
         else:

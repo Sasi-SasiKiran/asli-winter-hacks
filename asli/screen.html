@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asli — deal risk check</title>
+<style>
+  :root {
+    --ink: #1b1b19;
+    --muted: #6a6a64;
+    --line: #e2e2dc;
+    --bg: #f7f7f4;
+    --card: #ffffff;
+    --flag: #b42318;
+    --flag-bg: #fef3f2;
+    --flag-line: #f3c3bd;
+    --ctx: #8a5a00;
+    --ctx-bg: #fdf7e9;
+    --ctx-line: #edd9a8;
+    --note: #3f4b57;
+    --note-bg: #f2f4f6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.15rem 4rem; }
+  h1 { font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 .35rem; }
+  .tag { color: var(--muted); margin: 0 0 1.6rem; max-width: 34rem; }
+  form { display: flex; gap: .5rem; margin: 0 0 .6rem; }
+  input[type=text] {
+    flex: 1 1 auto; min-width: 0;
+    font: inherit; color: var(--ink);
+    padding: .8rem .9rem;
+    background: var(--card);
+    border: 1px solid #cfcfc8; border-radius: 10px;
+  }
+  input[type=text]:focus { outline: 2px solid #1b1b19; outline-offset: 1px; border-color: #1b1b19; }
+  button {
+    font: inherit; font-weight: 600; color: #fff; background: var(--ink);
+    border: 0; border-radius: 10px; padding: .8rem 1.25rem; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .demos { color: var(--muted); font-size: .875rem; margin: 0 0 1.75rem; }
+  .demos button {
+    font: inherit; font-weight: 500; color: var(--note);
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: .2rem .7rem; margin: 0 .3rem .35rem 0; cursor: pointer;
+  }
+  .demos button:hover { border-color: #b9b9b1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .band { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .vlabel { display: block; font-size: 1.05rem; font-weight: 700; letter-spacing: .01em; }
+  .vmeta { display: block; color: var(--muted); font-size: .8125rem; margin-top: .2rem; }
+  .v-strong .band { background: var(--flag-bg); border-bottom-color: var(--flag-line); }
+  .v-strong .vlabel { color: var(--flag); }
+  .v-none .band { background: var(--note-bg); }
+  .v-none .vlabel { color: var(--note); }
+  .v-thin .band { background: #f4f4f1; }
+  .v-thin .vlabel { color: #57574f; }
+  .body { padding: 1.25rem; }
+  .headline { font-size: 1.2rem; font-weight: 650; margin: 0 0 .9rem; letter-spacing: -0.01em; }
+  .next { margin: 0 0 1.4rem; padding: .75rem .9rem; background: #f6f6f2; border-radius: 10px; }
+  .next b { font-weight: 650; }
+  h3 {
+    font-size: .75rem; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); font-weight: 700; margin: 1.5rem 0 .6rem;
+  }
+  h3:first-of-type { margin-top: 0; }
+  ul.rows { list-style: none; margin: 0; padding: 0; }
+  ul.rows li { padding: .6rem 0; border-top: 1px solid var(--line); }
+  ul.rows li:first-child { border-top: 0; }
+  .rowhead { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+  .name { font-weight: 600; font-size: .9375rem; }
+  .pill {
+    font-size: .6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    padding: .1rem .4rem; border-radius: 5px; border: 1px solid var(--line); color: var(--muted);
+  }
+  .pill.flag { color: var(--flag); background: var(--flag-bg); border-color: var(--flag-line); }
+  .pill.context { color: var(--ctx); background: var(--ctx-bg); border-color: var(--ctx-line); }
+  .pill.unknown { border-style: dashed; }
+  .ev { margin: .25rem 0 0; font-size: .9375rem; color: #33332f; }
+  .empty { color: var(--muted); font-size: .9375rem; margin: .25rem 0 0; }
+  ul.limits { margin: 0; padding-left: 1.1rem; font-size: .9375rem; color: #33332f; }
+  ul.limits li { margin: .35rem 0; }
+  .foot { margin-top: 1.5rem; padding-top: .9rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .8125rem; }
+  .notice { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; }
+  .notice h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+  .notice p { margin: .5rem 0 0; }
+  .notice code { background: #f1f1ec; padding: .1rem .35rem; border-radius: 4px; font-size: .875rem; }
+  .refuse { border-style: dashed; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  footer.page { color: var(--muted); font-size: .8125rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Asli</h1>
+  <p class="tag">Paste a product link. Asli shows a risk estimate, the evidence behind it, and the evidence it does not have.</p>
+
+  <form id="check" autocomplete="off" novalidate>
+    <label class="sr" for="url">Product link</label>
+    <input id="url" name="url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://store.example/products/thing">
+    <button id="go" type="submit">Check</button>
+  </form>
+  <p class="demos" id="demos"></p>
+
+  <section id="out" aria-live="polite"></section>
+
+  <footer class="page">Asli gives an evidence-based risk estimate. It does not prove fraud and does not guarantee that a deal is safe.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var NAMES = {
+    domain_age: "Domain age",
+    seller_brand: "Seller vs. brand",
+    price_gap: "Price against comparable quotes",
+    checkout_host: "Checkout destination"
+  };
+
+  var out = document.getElementById("out");
+  var form = document.getElementById("check");
+  var input = document.getElementById("url");
+  var go = document.getElementById("go");
+  var demos = document.getElementById("demos");
+
+  function node(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text !== undefined && text !== null) { n.textContent = String(text); }
+    return n;
+  }
+
+  function notice(title, lines, dashed) {
+    var box = node("div", dashed ? "notice refuse" : "notice");
+    box.appendChild(node("h2", null, title));
+    lines.forEach(function (line) {
+      var p = node("p");
+      if (typeof line.code === "string") {
+        p.appendChild(node("code", null, line.code));
+      } else {
+        p.textContent = line.text;
+      }
+      box.appendChild(p);
+    });
+    return box;
+  }
+
+  function stateWord(state) {
+    if (state === "flag") { return "flag"; }
+    if (state === "observed") { return "checked"; }
+    if (state === "context") { return "context"; }
+    return "not checked";
+  }
+
+  function rows(signals) {
+    var list = node("ul", "rows");
+    signals.forEach(function (s) {
+      var li = node("li");
+      var head = node("div", "rowhead");
+      head.appendChild(node("span", "name", NAMES[s.id] || s.id));
+      head.appendChild(node("span", "pill " + s.state, stateWord(s.state)));
+      li.appendChild(head);
+      li.appendChild(node("p", "ev", s.evidence));
+      list.appendChild(li);
+    });
+    return list;
+  }
+
+  function limits(verdict) {
+    var items = [
+      "That this is fraud, or that the store is honest. Asli reports evidence, not a verdict on people.",
+      "That the product is genuine or the price is a real deal. The price check only compares quotes that were supplied to it.",
+      "Anything behind the checkout. Asli never opens a checkout or payment link, submits a form, or runs a page's scripts."
+    ];
+    if (verdict === "no_strong_flags") {
+      items.unshift("That this listing is safe. Missing evidence is not safety, and none of the four checks verifies the seller.");
+    } else if (verdict === "insufficient_evidence") {
+      items.unshift("Whether this listing is safe or unsafe. Too little could be checked, so Asli has no estimate to give.");
+    } else if (verdict === "strong_flags") {
+      items.unshift("That this listing is a scam. A fired check says the listing is worth pausing on, not who is behind it.");
+    }
+    var list = node("ul", "limits");
+    items.forEach(function (text) { list.appendChild(node("li", null, text)); });
+    return list;
+  }
+
+  function render(data, elapsedMs) {
+    if (!data || !data.ok) {
+      var lines = [{ text: (data && data.message) || "The request did not complete." }];
+      if (data && data.hint) {
+        lines.push({ text: "To allow real links, restart it with:" });
+        lines.push({ code: data.hint });
+      }
+      lines.push({ text: "Nothing was concluded about this link." });
+      out.replaceChildren(notice((data && data.title) || "Asli could not check that link.", lines, true));
+      return;
+    }
+
+    var r = data.result;
+    var cls = r.verdict === "strong_flags" ? "v-strong"
+            : r.verdict === "no_strong_flags" ? "v-none" : "v-thin";
+    var label = r.verdict === "strong_flags" ? "Strong flags"
+              : r.verdict === "no_strong_flags" ? "No strong flags, on the checks that ran"
+              : "Insufficient evidence";
+
+    var card = node("section", "card " + cls);
+    var band = node("div", "band");
+    band.appendChild(node("span", "vlabel", label));
+    var total = r.signals.length;
+    band.appendChild(node("span", "vmeta",
+      r.checked.length + " of " + total + " checks had evidence \u00b7 answered in " +
+      Math.round(elapsedMs) + " ms"));
+    card.appendChild(band);
+
+    var body = node("div", "body");
+    var head;
+    if (r.verdict === "strong_flags") {
+      head = r.flagged.length === 1 ? "One check fired on this listing."
+           : r.flagged.length + " checks fired on this listing.";
+    } else if (r.verdict === "no_strong_flags") {
+      head = "Nothing fired, on the checks that could run.";
+    } else {
+      head = "There was not enough evidence to judge this listing.";
+    }
+    body.appendChild(node("p", "headline", head));
+
+    var next = node("p", "next");
+    next.appendChild(node("b", null, "Next: "));
+    next.appendChild(document.createTextNode(r.next_step));
+    body.appendChild(next);
+
+    var rests = r.signals.filter(function (s) { return s.state !== "unknown"; });
+    var missing = r.signals.filter(function (s) { return s.state === "unknown"; });
+
+    body.appendChild(node("h3", null, "What this rests on"));
+    if (rests.length) {
+      body.appendChild(rows(rests));
+    } else {
+      body.appendChild(node("p", "empty", "Nothing. No check produced usable evidence for this listing."));
+    }
+
+    body.appendChild(node("h3", null, "What is missing"));
+    if (missing.length || (r.acquisition_notes && r.acquisition_notes.length)) {
+      if (missing.length) { body.appendChild(rows(missing)); }
+      (r.acquisition_notes || []).forEach(function (note) {
+        body.appendChild(node("p", "empty", note));
+      });
+    } else {
+      body.appendChild(node("p", "empty", "Nothing. All four checks had evidence, which is not the same as a clean listing."));
+    }
+
+    body.appendChild(node("h3", null, "What Asli will not conclude"));
+    body.appendChild(limits(r.verdict));
+
+    var foot = node("div", "foot");
+    var src = r.source === "live" ? "live fetch" : (r.source === "fixture" ? "bundled fictional page" : r.source);
+    foot.textContent = r.host + " \u00b7 " + src + " \u00b7 as of " + r.as_of +
+      " \u00b7 engine " + r.engine_version + " \u00b7 " + r.disclaimer;
+    body.appendChild(foot);
+
+    card.appendChild(body);
+    out.replaceChildren(card);
+  }
+
+  function check(url) {
+    go.disabled = true;
+    out.replaceChildren(notice("Checking\u2026", [{ text: "Reading the page evidence Asli already has." }]));
+    var started = performance.now();
+    fetch("/api/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: url })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; });
+    }).then(function (data) {
+      render(data, performance.now() - started);
+    }).catch(function () {
+      out.replaceChildren(notice("The screen could not reach the local checker.", [
+        { text: "It may have stopped. Restart it and reload this page." },
+        { text: "python -m asli --serve", code: true }
+      ], true));
+    }).then(function () {
+      go.disabled = false;
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    check(input.value.trim());
+  });
+
+  fetch("/api/demo").then(function (res) { return res.json(); }).then(function (data) {
+    if (!data || !data.ok) { return; }
+    var parts = [document.createTextNode("Try one: ")];
+    data.demos.forEach(function (demo) {
+      var b = node("button", null, demo.host);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        input.value = demo.url;
+        check(demo.url);
+      });
+      parts.push(b);
+    });
+    demos.replaceChildren.apply(demos, parts);
+    demos.appendChild(node("span", null, data.note || ""));
+    var asked = new URLSearchParams(location.search).get("check");
+    if (asked) {
+      input.value = asked;
+      check(asked);
+    }
+  }).catch(function () { /* demo chips are a convenience; the box still works */ });
+})();
+</script>
+</body>
+</html>
