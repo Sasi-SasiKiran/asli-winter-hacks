@@ -59,6 +59,8 @@ class AnswerTest(unittest.TestCase):
 class ScreenHTTPTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.original_log = web.Screen.log_message
+        web.Screen.log_message = lambda *args, **kwargs: None
         web.Screen.live = False
         web.Screen.state = None
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.Screen)
@@ -70,6 +72,7 @@ class ScreenHTTPTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.httpd.shutdown()
         cls.httpd.server_close()
+        web.Screen.log_message = cls.original_log
 
     def call(self, method, path, body=None, headers=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)

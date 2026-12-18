@@ -9,7 +9,8 @@ Built locally for WeMakeDevs × AWS Winter Hacks, 17–20 December 2026. No cred
 Requires Python 3.10 or newer, with no third-party Python packages. Run from the repository root:
 
 ```sh
-python -m asli --demo
+python -m asli --serve                      # judge screen at http://127.0.0.1:8000
+python -m asli --demo                       # the same verdicts in the terminal
 python -m asli https://frost-flash.test/products/af-h100
 python -m asli --eval fixtures/demo.csv
 python -m unittest discover -s tests -v
@@ -20,6 +21,27 @@ Use `python -m asli` for a paste prompt, or add `--json` for a machine-readable 
 Optional: opt in to a public-web check with `python -m asli --live 'YOUR_DIRECT_PRODUCT_URL'`. An HTTPS product request goes to the pasted host. A registry lookup goes through `rdap.org` and may go to the registry it names; it sends only the store's registrable domain. HTTP is allowed, but traffic can be read or altered on the network. Don't paste account, checkout, or session-bearing links. `--prices path/to/prices.json` adds quotes you have sourced separately. Live mode does not shop for comparison prices, and sites that block static requests or require JavaScript may return little or no evidence. The live adapter has offline transport tests, not a live test against real merchants or scams.
 
 `--state-dir .asli-state` optionally saves local evidence summaries (JSON) and caches successfully acquired live results for up to one hour. No cookies, raw HTML, request query strings, or URL paths are saved by the cache. Evidence summaries include the store host and fields shown in the verdict. Delete the state directory to remove them. It is off by default.
+
+## The judge screen
+
+`python -m asli --serve` opens one page on loopback: paste a link, get the verdict
+in a few milliseconds. It is a shell over the same `handler()` the CLI uses, so
+there is one engine and no demo-only code path. It uses the standard library
+only, with no CDN, web font, or external asset, so it works with no network.
+
+The page shows the verdict first, then **what it rests on**, **what is missing**,
+**what Asli will not conclude**, and one next step. Three chips run the bundled
+fictional pages: one ordinary storefront, one that trips three flags, one with
+almost nothing on it.
+
+A link the offline build has no saved evidence for is **refused on screen**, with
+the reason and the one command that would change it. The page does not guess a
+verdict to fill the space. Real links are only fetched when the server is started
+with `--live`, which is a startup decision rather than a per-request toggle. A
+pasted checkout or payment URL is refused before any network call, offline or not.
+
+`WRITEUP.md` is the judge-facing write-up, including what was measured and what
+was not. `VIDEO.md` is the recording script and shot list.
 
 ## What the signals show
 
@@ -84,6 +106,7 @@ To close the gap, a separate evaluation would need current captures of confirmed
 | Part | Running now | Possible AWS counterpart, not enabled |
 | --- | --- | --- |
 | Intake and risk checks | `asli/local.py` has a function-shaped handler; `page.py`, `domains.py`, `fetch.py`, and `engine.py` collect and score evidence. | Lambda with restrictive egress and request controls. |
+| Judge screen | `asli/web.py` serves one loopback page over that same handler, standard library only. | The same handler behind a hosted API; not built and not enabled. |
 | Reasoning text | `engine.py` formats reasons and the next step from deterministic rules. | Bedrock optionally rephrases small, structured, non-sensitive verdict facts. It should never see raw HTML, modify the verdict or add facts. |
 | Verdict cache | `state.py` provides opt-in local SQLite with a one-hour expiry. | DynamoDB with expiry enforced at read time as well as TTL cleanup. |
 | Snapshot | `state.py` writes content-addressed JSON evidence summaries to disk. | S3 private evidence storage with a retention policy and scoped access. |
@@ -91,4 +114,4 @@ To close the gap, a separate evaluation would need current captures of confirmed
 
 This repo has no infrastructure deployment scripts, AWS SDK imports, account configuration, or credentials. These service mappings are a design, not a claim that AWS ran. A deployed or AWS-backed demo is a separate decision. The bundled Public Suffix List data came from the installed `publicsuffix` package, is used only as reference data, and is covered by MPL 2.0 (see `asli/data/MPL-2.0.txt`). It should be updated before a production release.
 
-Development disclosure for the submission write-up: the initial code, fixtures, tests and docs were drafted with an AI coding assistant (Instinct). Keep this disclosure when preparing the entry, and list any other tools used.
+Development disclosure: the initial code, fixtures, tests and docs were drafted with an AI coding assistant (Instinct). `WRITEUP.md` carries the same disclosure for the submission, and every measurement in it comes from a command in this repository. Add any other tools used before submitting.
