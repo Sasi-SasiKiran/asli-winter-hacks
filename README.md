@@ -24,6 +24,20 @@ python -m unittest discover -s tests -v
 sam local invoke AsliCheck --event events/fixture.json
 ```
 
+### Without a container runtime
+
+SAM's local invoke needs Docker. If there is none, AWS's Lambda Runtime Interface Emulator runs the same handler over the Lambda runtime API instead, and also needs no AWS account:
+
+```sh
+pip install awslambdaric
+AWS_LAMBDA_FUNCTION_HANDLER=asli.lambda_handler.handler \
+  aws-lambda-rie python3 -m awslambdaric asli.lambda_handler.handler &
+curl -X POST http://127.0.0.1:8080/2015-03-31/functions/function/invocations \
+  -d '{"url":"https://frost-flash.test/products/af-h100"}'
+```
+
+The emulator answers with the same verdict the CLI and the screen print. It is AWS's own runtime emulator, the component SAM uses inside its container, running here as a process.
+
 That is AWS SAM CLI, an AWS open-source tool, executing this project's real code path. It needs no AWS account, no credentials and no bill, and it is not a deployment: nothing is created in any AWS account, and the function makes no network call unless the event asks for a live fetch.
 
 Use `python -m asli` for a paste prompt, or add `--json` for a machine-readable result. The default mode accepts only bundled fixture URLs and never uses the network. All bundled products, storefronts, prices, registration records, and reports are invented. Their domains use `.test`. The demos are a brand store with no strong flags on checks that ran, a trap with three flags, and a sparse listing with insufficient evidence.
