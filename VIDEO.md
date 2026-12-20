@@ -102,11 +102,13 @@ in under a tenth of a second.)*
 > on my machine: no account, no credentials, nothing deployed, and no AWS service
 > called. Same code the screen just ran, invoked as a Lambda.
 
-*(Cut to the terminal. With Docker and the SAM CLI installed:
-`sam local invoke AsliCheck --event events/fixture.json`. Without Docker, call the
-same Lambda entry point directly and say that is what you are doing:
+*(Cut to the terminal. With Docker and the SAM CLI installed, this is the beat that
+counts: `sam build` then `sam local invoke AsliCheck --event events/fixture.json`,
+the function running under the SAM runtime. If there is no container runtime on the
+machine, call the same Lambda entry point directly instead, and say plainly that
+this is the function running on its own rather than under SAM:
 `python -c "from asli.lambda_handler import handler; print(handler({'url':'https://frost-flash.test/products/af-h100'})['verdict'])"`.
-Either way, then show the tests passing.)*
+Then show the tests passing.)*
 
 **2:45 — 3:00**
 
