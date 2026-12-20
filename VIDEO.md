@@ -98,11 +98,12 @@ in under a tenth of a second.)*
 
 **2:30 — 2:45**
 
-> Everything runs locally. No AWS service is called, no credentials, no paid
-> anything: a Lambda-shaped handler, a SQLite cache, a snapshot directory, and
-> deterministic text instead of a model that could make things up.
+> It's also an AWS SAM application. One function, and AWS's own SAM CLI runs it
+> on my machine: no account, no credentials, nothing deployed, and no AWS service
+> called. Same code the screen just ran, invoked as a Lambda.
 
-*(Cut to the terminal: tests pass.)*
+*(Cut to the terminal: `sam local invoke AsliCheck --event events/fixture.json`
+prints the same verdict, then the tests pass.)*
 
 **2:45 — 3:00**
 

@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Asli - one Lambda function over the same offline engine the CLI runs.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+
+Resources:
+  AsliCheck:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: asli-check
+      Description: Runs one Asli verdict for a forwarded product URL.
+      CodeUri: .
+      Handler: asli.lambda_handler.handler
+      Environment:
+        Variables:
+          ASLI_MODE: offline
+
+Outputs:
+  AsliCheckFunction:
+    Description: The function sam local invoke calls.
+    Value: !Ref AsliCheck

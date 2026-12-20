@@ -2,7 +2,7 @@
 
 A festive-season deal checker for links forwarded by friends and family. Paste a product URL to see a risk estimate, four pieces of evidence (including what Asli could not check), and one next step. **Asli does not prove fraud or guarantee a deal is safe.** It does not advise anyone to buy.
 
-Built locally for WeMakeDevs × AWS Winter Hacks, 17–20 December 2026. No credentials, installation, AWS calls, or deployment are needed to run the demo.
+Built for WeMakeDevs × AWS Winter Hacks, 17–20 December 2026. The demo needs no credentials, no installation and no deployment. The project runs on AWS open-source tooling: its one function is an AWS SAM application, invocable locally with the SAM CLI and no AWS account, and no AWS service is called and nothing is deployed.
 
 ## Run it
 
@@ -15,6 +15,16 @@ python -m asli https://frost-flash.test/products/af-h100
 python -m asli --eval fixtures/demo.csv
 python -m unittest discover -s tests -v
 ```
+
+## Run the same function on AWS tooling, with no account
+
+`template.yaml` is an AWS SAM application with one function, `asli.lambda_handler.handler`, which calls the same `asli.local.handler` that the CLI and the judge screen call. With the AWS SAM CLI installed, the function runs on your own machine:
+
+```sh
+sam local invoke AsliCheck --event events/fixture.json
+```
+
+That is AWS SAM CLI, an AWS open-source tool, executing this project's real code path. It needs no AWS account, no credentials and no bill, and it is not a deployment: nothing is created in any AWS account, and the function makes no network call unless the event asks for a live fetch.
 
 Use `python -m asli` for a paste prompt, or add `--json` for a machine-readable result. The default mode accepts only bundled fixture URLs and never uses the network. All bundled products, storefronts, prices, registration records, and reports are invented. Their domains use `.test`. The demos are a brand store with no strong flags on checks that ran, a trap with three flags, and a sparse listing with insufficient evidence.
 
@@ -112,6 +122,6 @@ To close the gap, a separate evaluation would need current captures of confirmed
 | Snapshot | `state.py` writes content-addressed JSON evidence summaries to disk. | S3 private evidence storage with a retention policy and scoped access. |
 | Tests and reproducibility | `fixtures/`, `tests/` and `asli/evaluate.py`; tests use fake sockets and invented domains. | No AWS requirement for tests. |
 
-This repo has no infrastructure deployment scripts, AWS SDK imports, account configuration, or credentials. These service mappings are a design, not a claim that AWS ran. A deployed or AWS-backed demo is a separate decision. The bundled Public Suffix List data came from the installed `publicsuffix` package, is used only as reference data, and is covered by MPL 2.0 (see `asli/data/MPL-2.0.txt`). It should be updated before a production release.
+What runs today is the AWS SAM application in `template.yaml`: one function, invoked locally with the SAM CLI, over this same engine. The service mappings below are a design for a deployment that has not been made. There are no deployment scripts, no AWS SDK imports, no account configuration and no credentials, and no AWS service was called. The bundled Public Suffix List data came from the installed `publicsuffix` package, is used only as reference data, and is covered by MPL 2.0 (see `asli/data/MPL-2.0.txt`). It should be updated before a production release.
 
 Development disclosure: the initial code, fixtures, tests and docs were drafted with an AI coding assistant (Instinct). `WRITEUP.md` carries the same disclosure for the submission, and every measurement in it comes from a command in this repository. Add any other tools used before submitting.

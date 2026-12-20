@@ -139,7 +139,7 @@ scripts, no subresources. The acquired page is parsed as inert text. The narrow
 rules will miss sites that need redirects or compression, which is reported as
 missing evidence.
 
-## AWS design, not deployed
+## On AWS: the SAM application, and the design beyond it
 
 | Part | Running now | Counterpart on AWS, not enabled |
 | --- | --- | --- |
@@ -148,8 +148,7 @@ missing evidence.
 | Verdict cache | Opt-in SQLite with a one-hour expiry | DynamoDB with expiry checked at read time |
 | Evidence snapshots | Content-addressed JSON on disk | S3 private bucket with retention and scoped access |
 
-No AWS SDK import, credential, configuration or deployment script exists in this
-repository, and no AWS service was called. The mapping is a design. Turning it on
+The AWS SAM application in `template.yaml` is what runs: one function, `asli.lambda_handler.handler`, invoking the same `asli.local.handler` the CLI and the screen use, and AWS's SAM CLI runs it locally with no account and no credentials. No AWS SDK import, credential, configuration or deployment script exists in this repository, and no AWS service was called; the service mapping below is a design for a deployment that has not been made. Turning it on
 is a separate decision, and a demo backed by paid services is not something we
 would switch on to win a weekend.
 
