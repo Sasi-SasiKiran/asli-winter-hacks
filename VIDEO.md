@@ -102,8 +102,11 @@ in under a tenth of a second.)*
 > on my machine: no account, no credentials, nothing deployed, and no AWS service
 > called. Same code the screen just ran, invoked as a Lambda.
 
-*(Cut to the terminal: `sam local invoke AsliCheck --event events/fixture.json`
-prints the same verdict, then the tests pass.)*
+*(Cut to the terminal. With Docker and the SAM CLI installed:
+`sam local invoke AsliCheck --event events/fixture.json`. Without Docker, call the
+same Lambda entry point directly and say that is what you are doing:
+`python -c "from asli.lambda_handler import handler; print(handler({'url':'https://frost-flash.test/products/af-h100'})['verdict'])"`.
+Either way, then show the tests passing.)*
 
 **2:45 — 3:00**
 
